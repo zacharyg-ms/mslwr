@@ -1222,7 +1222,7 @@ JS;
          * @return bool True if server responds.
          */
         private static function check_dev_server_port(int $port): bool {
-            $conn = @fsockopen('localhost', $port, $errno, $errstr, 0.3);
+            $conn = @fsockopen('node', $port, $errno, $errstr, 0.3);
             if (is_resource($conn)) {
                 fclose($conn);
                 return true;
