@@ -257,7 +257,7 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
 
                 // Branch dropdown
                 $html .= "<tr>";
-                $html .= "<td><code>{$site_label}</code></td>";
+                $html .= "<td><a href='{ get_admin_url($blog_id) }' target='_blank' rel='noopener'>{$site_label}</a></td>";
                 $html .= "<td>";
                 $html .= "<select class='lwt-branch-select' data-blog-id='{$blog_id}' style='min-width:200px;'>";
                 $html .= "<option value='main'>main</option>";
