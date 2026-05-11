@@ -204,7 +204,7 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
                 }
             }
 
-            $html .= "<form id='lwt_branch_form'>";
+            $html .= "<form id='lwt_branch_form' action='?' method='post'>";
             $html .= "<input type='hidden' name='action' value='" . esc_attr(self::AJAX_ACTION) . "' />";
             $html .= "<input type='hidden' name='lwt_nonce' value='" . esc_attr($nonce) . "' />";
 
@@ -223,7 +223,7 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
             $html .= "</select>";
             $html .= "</td></tr>";
             $html .= "<tr><th></th><td>";
-            $html .= "<button class='button button-primary' onclick='lwtCreateForSite(event)'>Create Branch, Worktree, and Assign</button>";
+            $html .= "<button type='button' class='button button-primary' onclick='lwtCreateForSite(event)'>Create Branch, Worktree, and Assign</button>";
             $html .= "<p class='description' style='margin:4px 0 0 0;'>Fetches origin/main, creates a branch, adds a worktree, and activates it for the selected site. All in one step.</p>";
             $html .= "</td></tr>";
             $html .= "</tbody></table>";
@@ -273,8 +273,8 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
                 $html .= "<td>{$dev_cell}</td>";
                 $html .= "<td>";
                 if ($row['branch'] !== 'main') {
-                    $html .= "<button class='button button-small' onclick='lwtRefreshBranch({$blog_id})'>Refresh</button> ";
-                    $html .= "<button class='button button-small' onclick='lwtDeleteBranch({$blog_id})'>Delete</button>";
+                    $html .= "<button type='button' class='button button-small' onclick='lwtRefreshBranch({$blog_id})'>Refresh</button> ";
+                    $html .= "<button type='button' class='button button-small' onclick='lwtDeleteBranch({$blog_id})'>Delete</button>";
                 } else {
                     $html .= '<span style="opacity:.5;">--</span>';
                 }
@@ -287,9 +287,9 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
             // ─── Tools ────────────────────────────────────────────────
             $html .= "<h2 style='margin-top:28px;'>Tools</h2>";
             $html .= "<div style='display:flex; gap:8px; flex-wrap:wrap;'>";
-            $html .= "<button class='button' onclick='lwtCleanStale(event)'>Clean Stale Worktrees</button>";
-            $html .= "<button class='button' onclick='lwtResetAll(event)'>Reset All Sites to Main</button>";
-            $html .= "<button class='button' onclick='lwtRefreshPorts(event)'>Refresh Port Status</button>";
+            $html .= "<button type='button' class='button' onclick='lwtCleanStale(event)'>Clean Stale Worktrees</button>";
+            $html .= "<button type='button' class='button' onclick='lwtResetAll(event)'>Reset All Sites to Main</button>";
+            $html .= "<button type='button' class='button' onclick='lwtRefreshPorts(event)'>Refresh Port Status</button>";
             $html .= "</div>";
             $html .= "<span id='lwt_spinner' class='spinner' style='float:none; margin-left:8px;'></span>";
             $html .= "<div id='lwt_msg' style='margin-top:10px;'></div>";
