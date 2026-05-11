@@ -29,17 +29,28 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
         private const AJAX_ACTION = 'mslwr-update';
         private const MENU_SLUG = 'mslwr';
 
-        private const VUE_DEV_PORTS = [8080, 8091, 8092, 8093, 8094, 8095, 8096, 8097];
-        private const VUE_DEV_HOSTS = [
-            8080 => 'https://vue-dev.msdev.com/',
-            8091 => 'https://vue-dev-1.msdev.com/',
-            8092 => 'https://vue-dev-2.msdev.com/',
-            8093 => 'https://vue-dev-3.msdev.com/',
-            8094 => 'https://vue-dev-4.msdev.com/',
-            8095 => 'https://vue-dev-5.msdev.com/',
-            8096 => 'https://vue-dev-6.msdev.com/',
-            8097 => 'https://vue-dev-7.msdev.com/',
-        ];
+        private const VUE_DEV_PORTS = [8080, 8081, 8082, 8083, 8084, 8085, 8086, 8087, 8088, 8089, 8090, 8091, 8092, 8093, 8094, 8095, 8096, 8097, 8098, 8099];
+            private const VUE_DEV_HOSTS = [
+        8080 => 'https://vue-dev.ms.tools/',
+        8081 => 'https://vue-dev-1.ms.tools/',
+        8082 => 'https://vue-dev-2.ms.tools/',
+        8083 => 'https://vue-dev-3.ms.tools/',
+        8084 => 'https://vue-dev-4.ms.tools/',
+        8085 => 'https://vue-dev-5.ms.tools/',
+        8086 => 'https://vue-dev-6.ms.tools/',
+        8087 => 'https://vue-dev-7.ms.tools/',
+        8088 => 'https://vue-dev-8.ms.tools/',
+        8089 => 'https://vue-dev-9.ms.tools/',
+        8091 => 'https://vue-dev-10.ms.tools/',
+        8092 => 'https://vue-dev-11.ms.tools/',
+        8093 => 'https://vue-dev-12.ms.tools/',
+        8094 => 'https://vue-dev-13.ms.tools/',
+        8095 => 'https://vue-dev-14.ms.tools/',
+        8096 => 'https://vue-dev-15.ms.tools/',
+        8097 => 'https://vue-dev-16.ms.tools/',
+        8098 => 'https://vue-dev-17.ms.tools/',
+        8099 => 'https://vue-dev-18.ms.tools/',
+    ];
 
         public static function get_instance(): self {
             if (!isset(self::$instance)) {
@@ -153,7 +164,7 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
         }
 
         public static function render_options_screen(): void {
-            if (!is_super_admin()) {
+    if (!is_super_admin()) {
                 wp_die('Forbidden', 403);
             }
 
@@ -166,147 +177,130 @@ if (!class_exists(__NAMESPACE__ . '\\LocalSiteWorktreeRouter')) {
             $nonce = wp_create_nonce(self::AJAX_ACTION);
             $existing_worktrees = self::get_existing_worktrees();
             $site_rows = self::get_site_assignments();
-            $active_site = get_current_blog_id();
 
             $html = "<div class='wrap'>";
-            $html .= "<h1>Local Site Worktree Router</h1>";
-            $html .= "<p>This local-only tool lets each multisite blog run a different Member Splash worktree. It does not disable unrelated plugins and it does not use the old Lando-specific watcher flow.</p>";
-
-            $html .= "<form id='mslwr_branch_form'>";
-            $html .= "<input type='hidden' name='action' value='" . esc_attr(self::AJAX_ACTION) . "' />";
-            $html .= "<input type='hidden' name='mslwr_nonce' value='" . esc_attr($nonce) . "' />";
-            $html .= "<table class='widefat striped' style='max-width:1100px'>";
+            $html .= "<h1>Local Worktree Router</h1>";
+            $html .= "<p>Assign plugin branches to WordPress subsites. Each subsite can run a different branch of your plugin.</p>";
 
             // Port exhaustion warning
             $port_usage = self::get_ports_usage();
             if ($port_usage['free'] === 0) {
-                $html .= '<tr><td colspan="2"><div class="notice notice-warning" style="margin:4px 0;"><p><strong>⚠ All ' . intval($port_usage['total']) . ' Vue dev server ports are in use.</strong> To free a port, delete an unneeded worktree or run "Clean Stale Worktrees".</p></div></td></tr>';
+                $html .= '<div class="notice notice-warning" style="margin:4px 0;"><p><strong>⚠ All ' . intval($port_usage['total']) . ' Vue dev server ports are in use.</strong> To free a port, delete an unneeded worktree or run Clean Stale Worktrees.</p></div>';
             }
 
-            $html .= "<tr><th style='width:260px;'>Current Site</th><td>";
-            $html .= '<strong>Blog ID:</strong> ' . esc_html((string) $active_site);
-            $html .= ' &nbsp; <strong>URL:</strong> <code>' . esc_html(self::current_site_label()) . '</code>';
-            $html .= "</td></tr>";
-
-            $html .= "<tr><th>Branch</th><td>";
-            $html .= "<select name='membersplash_branch' id='mslwr_branch_select' style='min-width:420px;'>";
-            foreach ($branches as $branch) {
-                $sel = selected($active_branch, $branch, false);
-                $has_worktree = isset($existing_worktrees[$branch])
-                    || file_exists(self::ms_worktree_dir_for_branch($branch) . '/membersplash.php');
-                $label = $branch;
-                if ($has_worktree) {
-                    $label .= ' [worktree]';
+            // Build port states map for dev server column
+            $port_states = [];
+            $state_file = WP_CONTENT_DIR . '/.lwt-vue-state.json';
+            if (file_exists($state_file)) {
+                $decoded = json_decode((string) file_get_contents($state_file), true);
+                if (is_array($decoded) && !empty($decoded['worktrees'])) {
+                    foreach ($decoded['worktrees'] as $slug => $w) {
+                        $port = (int) ($w['port'] ?? 0);
+                        if ($port > 0) {
+                            $alive = self::check_dev_server_port($port);
+                            $port_states[$slug] = ['port' => $port, 'alive' => $alive];
+                        }
+                    }
                 }
-                $html .= "<option value='" . esc_attr($branch) . "' data-has-worktree='" . ($has_worktree ? '1' : '0') . "' {$sel}>" . esc_html($label) . "</option>";
+            }
+
+            $html .= "<form id='lwt_branch_form'>";
+            $html .= "<input type='hidden' name='action' value='" . esc_attr(self::AJAX_ACTION) . "' />";
+            $html .= "<input type='hidden' name='lwt_nonce' value='" . esc_attr($nonce) . "' />";
+
+            // ─── New Worktree Form ─────────────────────────────────────
+            $html .= "<h2 style='margin-top:24px;'>New Worktree</h2>";
+            $html .= "<table class='widefat striped' style='max-width:700px;'><tbody>";
+            $html .= "<tr><th style='width:120px;'>Branch name</th><td>";
+            $html .= "<input type='text' name='lwt_new_branch' id='lwt_new_branch' placeholder='feature/my-branch' style='min-width:280px;' />";
+            $html .= "</td></tr>";
+            $html .= "<tr><th>For site</th><td>";
+            $html .= "<select name='lwt_target_site' id='lwt_target_site' style='min-width:280px;'>";
+            foreach ($site_rows as $row) {
+                $sel = selected($row['blog_id'], get_current_blog_id(), false);
+                $html .= "<option value='" . esc_attr($row['blog_id']) . "' {$sel}>" . esc_html($row['site']) . "</option>";
             }
             $html .= "</select>";
-            $html .= " <label style='margin-left:12px;'><input type='checkbox' id='mslwr_filter_wt' onchange='mslwrFilterWorktrees(this.checked)' /> Show only branches with worktrees</label>";
-            $html .= "<p class='description' style='margin:8px 0 0 0;'>This selector lists local branches from the <code>membersplash</code> repo only. Worktrees live under <code>wp-content/plugins/membersplash-wt-*</code>. The main Member Splash plugin stays network-active; this tool swaps in a worktree only for the current site.</p>";
-            $html .= "<p class='description' style='margin:6px 0 0 0;'>Vue dev mode uses one shared dev server. The last branch action here becomes the active Vue target for <code>vue-dev.ms.tools</code>.</p>";
             $html .= "</td></tr>";
-
-            $html .= "<tr><th>New Branch</th><td>";
-            $html .= "<input type='text' name='mslwr_new_branch' id='mslwr_new_branch' placeholder='feature/my-new-branch' style='min-width:340px;' />";
-            $html .= " <button class='button' onclick='mslwrBranchCreate(event)'>Create Branch + Worktree</button>";
-            $html .= "<p class='description' style='margin:6px 0 0 0;'>Fetches <code>origin/main</code>, creates branch from it, adds worktree, activates for this site.</p>";
+            $html .= "<tr><th></th><td>";
+            $html .= "<button class='button button-primary' onclick='lwtCreateForSite(event)'>Create Branch, Worktree, and Assign</button>";
+            $html .= "<p class='description' style='margin:4px 0 0 0;'>Fetches origin/main, creates a branch, adds a worktree, and activates it for the selected site. All in one step.</p>";
             $html .= "</td></tr>";
+            $html .= "</tbody></table>";
 
-            $html .= "<tr><th>Known Worktrees</th><td>";
-            if ($existing_worktrees === []) {
-                $html .= "<span class='description'>No worktrees found yet.</span>";
-            } else {
-                $html .= "<table class='widefat striped' style='max-width:760px; margin-top:8px;'><thead><tr><th>Branch</th><th>Folder</th><th>Commit</th><th>Dev Server</th></tr></thead><tbody>";
-                // Pre-build port health map for dev server column
-                $port_states = [];
-                $state_file = WP_CONTENT_DIR . '/.mslwr-vue-state.json';
-                if (file_exists($state_file)) {
-                    $decoded = json_decode((string) file_get_contents($state_file), true);
-                    if (is_array($decoded) && !empty($decoded['worktrees'])) {
-                        foreach ($decoded['worktrees'] as $slug => $w) {
-                            $port = (int) ($w['port'] ?? 0);
-                            if ($port > 0) {
-                                $alive = self::check_dev_server_port($port);
-                                $port_states[$slug] = [
-                                    'port'  => $port,
-                                    'alive' => $alive,
-                                ];
-                            }
-                        }
-                    }
-                }
+            // ─── Site Assignments Table ───────────────────────────────
+            $html .= "<h2 style='margin-top:28px;'>Site Assignments</h2>";
+            $html .= "<table class='widefat striped' style='max-width:1100px;'>";
+            $html .= "<thead><tr>";
+            $html .= "<th>Site</th>";
+            $html .= "<th style='width:260px;'>Branch</th>";
+            $html .= "<th style='width:90px;'>Dev Server</th>";
+            $html .= "<th style='width:160px;'>Actions</th>";
+            $html .= "</tr></thead><tbody>";
 
-                foreach ($existing_worktrees as $branch => $worktree_dir) {
-                    $folder = basename($worktree_dir);
-                    $slug = $folder; // folder name is the worktree slug
-                    $commit_hash = self::get_worktree_commit_hash($worktree_dir);
+            foreach ($site_rows as $row) {
+                $site_label = esc_html($row['site']);
+                $blog_id = intval($row['blog_id']);
+                $current_branch = esc_html($row['branch']);
 
-                    // Dev server health indicator
+                // Dev server status for this branch/plugin dir
+                $dev_cell = '<span style="opacity:.4;">--</span>';
+                if ($row['branch'] !== 'main') {
+                    $slug = 'membersplash-wt-' . self::branch_to_slug($row['branch']);
                     if (isset($port_states[$slug])) {
                         $ps = $port_states[$slug];
-                        if ($ps['alive']) {
-                            $dev_cell = '<span style="color:#46b450;">●</span> :' . $ps['port'];
-                        } else {
-                            $dev_cell = '<span style="color:#dc3232;">○</span> :' . $ps['port'] . ' (down)';
-                        }
-                    } else {
-                        $dev_cell = '<span style="opacity:.4;">—</span>';
+                        $dev_cell = $ps['alive']
+                            ? '<span style="color:#46b450;">●</span> :' . $ps['port']
+                            : '<span style="color:#dc3232;">○</span> :' . $ps['port'] . ' (down)';
                     }
-
-                    $html .= '<tr>';
-                    $html .= '<td><code>' . esc_html($branch) . '</code></td>';
-                    $html .= '<td><code>' . esc_html($folder) . '</code></td>';
-                    $html .= '<td>' . ($commit_hash !== '' ? '<code>' . esc_html($commit_hash) . '</code>' : '<span style="opacity:.6;">n/a</span>') . '</td>';
-                    $html .= '<td>' . $dev_cell . '</td>';
-                    $html .= '</tr>';
                 }
-                $html .= "</tbody></table>";
+
+                // Branch dropdown
+                $html .= "<tr>";
+                $html .= "<td><code>{$site_label}</code></td>";
+                $html .= "<td>";
+                $html .= "<select class='lwt-branch-select' data-blog-id='{$blog_id}' style='min-width:200px;'>";
+                $html .= "<option value='main'>main</option>";
+                foreach ($branches as $branch) {
+                    if ($branch === 'main') continue;
+                    $sel = selected($row['branch'], $branch, false);
+                    $has_wt = isset($existing_worktrees[$branch]) || file_exists(self::ms_worktree_dir_for_branch($branch) . '/membersplash.php');
+                    $label = $has_wt ? $branch . ' [worktree]' : $branch;
+                    $html .= "<option value='" . esc_attr($branch) . "' {$sel}>{$label}</option>";
+                }
+                $html .= "</select>";
+                $html .= "</td>";
+                $html .= "<td>{$dev_cell}</td>";
+                $html .= "<td>";
+                if ($row['branch'] !== 'main') {
+                    $html .= "<button class='button button-small' onclick='lwtRefreshBranch({$blog_id})'>Refresh</button> ";
+                    $html .= "<button class='button button-small' onclick='lwtDeleteBranch({$blog_id})'>Delete</button>";
+                } else {
+                    $html .= '<span style="opacity:.5;">--</span>';
+                }
+                $html .= "</td>";
+                $html .= "</tr>";
             }
-            $html .= "</td></tr>";
 
-            $html .= "<tr><th>Actions</th><td>";
-            $html .= "<button class='button button-primary' onclick='mslwrBranchSave(event)'>Create Worktree + Activate</button> ";
-            $html .= "<button class='button button-primary' onclick='mslwrBranchActivate(event)'>Activate Existing Worktree</button> ";
-            $html .= "<button class='button' onclick='mslwrBranchRefresh(event)'>Refresh Worktree</button> ";
-            $html .= "<button class='button' onclick='mslwrBranchSwitch(event)'>Switch To Main</button> ";
-            $html .= "<button class='button' onclick='mslwrBranchClean(event)'>Delete Worktree + Use Main</button>";
-            $html .= "<hr style='margin:12px 0;' />";
-            $html .= "<button class='button' onclick='mslwrCleanStale(event)'>Clean Stale Worktrees</button> ";
-            $html .= "<button class='button' onclick='mslwrResetAll(event)'>Reset All Sites to Main</button> ";
-            $html .= "<button class='button' onclick='mslwrRefreshPorts(event)'>Refresh Port Status</button>";
-            $html .= "<span id='mslwr_spinner' class='spinner' style='float:none; margin-left:8px;'></span>";
-            $html .= "<div id='mslwr_msg' style='margin-top:10px;'></div>";
-            $html .= "<p class='description' style='margin:8px 0 0 0;'>";
-            $html .= "Create Worktree + Activate creates the selected worktree if needed and routes only this site to it.<br/>";
-            $html .= "Activate Existing Worktree only changes the site assignment.<br/>";
-            $html .= "Refresh Worktree fetches latest refs and hard-resets the selected worktree.<br/>";
-            $html .= "Delete Worktree + Use Main removes the selected worktree from disk and routes this site back to the main plugin.";
-            $html .= "</p>";
-            $html .= "</td></tr>";
+            $html .= "</tbody></table>";
 
-            $html .= "</table>";
+            // ─── Tools ────────────────────────────────────────────────
+            $html .= "<h2 style='margin-top:28px;'>Tools</h2>";
+            $html .= "<div style='display:flex; gap:8px; flex-wrap:wrap;'>";
+            $html .= "<button class='button' onclick='lwtCleanStale(event)'>Clean Stale Worktrees</button>";
+            $html .= "<button class='button' onclick='lwtResetAll(event)'>Reset All Sites to Main</button>";
+            $html .= "<button class='button' onclick='lwtRefreshPorts(event)'>Refresh Port Status</button>";
+            $html .= "</div>";
+            $html .= "<span id='lwt_spinner' class='spinner' style='float:none; margin-left:8px;'></span>";
+            $html .= "<div id='lwt_msg' style='margin-top:10px;'></div>";
             $html .= "</form>";
 
-            $html .= "<h2 style='margin-top:28px;'>Network Site Assignments</h2>";
-            if ($site_rows === []) {
-                $html .= "<p>No sites found.</p>";
-            } else {
-                $html .= "<table class='widefat striped' style='max-width:1100px'><thead><tr><th>Blog ID</th><th>Site</th><th>Assigned Branch</th></tr></thead><tbody>";
-                foreach ($site_rows as $row) {
-                    $html .= '<tr' . ($row['blog_id'] === $active_site ? ' style="background:#f6f7f7;"' : '') . '>';
-                    $html .= '<td>' . esc_html((string) $row['blog_id']) . '</td>';
-                    $html .= '<td><code>' . esc_html($row['site']) . '</code></td>';
-                    $html .= '<td><code>' . esc_html($row['branch']) . '</code></td>';
-                    $html .= '</tr>';
-                }
-                $html .= "</tbody></table>";
-            }
-
+            // ─── JavaScript ───────────────────────────────────────────
             $script = <<<'JS'
-async function mslwrPost(extra = {}) {
-  const spinner = document.getElementById('mslwr_spinner');
-  const msg = document.getElementById('mslwr_msg');
-  const form = document.getElementById('mslwr_branch_form');
+async function lwtPost(extra = {}) {
+  const spinner = document.getElementById('lwt_spinner');
+  const msg = document.getElementById('lwt_msg');
+  const form = document.getElementById('lwt_branch_form');
   if (spinner) spinner.classList.add('is-active');
   if (msg) msg.innerHTML = '';
 
@@ -326,87 +320,70 @@ async function mslwrPost(extra = {}) {
   }
 }
 
-async function mslwrBranchSave(event) {
-  event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'branch_save' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
+// Inline branch change
+document.addEventListener('change', function(e) {
+  if (e.target.classList.contains('lwt-branch-select')) {
+    const blogId = e.target.dataset.blogId;
+    const branch = e.target.value;
+    lwtPost({ lwt_mode: 'site_set_branch', blog_id: blogId, branch: branch }).then(r => {
+      if (!r.text.includes('notice-error')) window.location.reload();
+    });
+  }
+});
 
-async function mslwrBranchActivate(event) {
+async function lwtCreateForSite(event) {
   event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'branch_activate' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrBranchRefresh(event) {
-  event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'branch_refresh' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrBranchSwitch(event) {
-  event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'branch_switch_main' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrBranchClean(event) {
-  event.preventDefault();
-  if (!confirm('This removes the selected worktree from disk and routes this site back to main. Continue?')) return;
-  const result = await mslwrPost({ mslwr_mode: 'branch_clean' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrCleanStale(event) {
-  event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'clean_stale' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrResetAll(event) {
-  event.preventDefault();
-  if (!confirm('Reset ALL subsites back to the main plugin? Worktree dirs will be preserved on disk.')) return;
-  const result = await mslwrPost({ mslwr_mode: 'reset_all_sites' });
-  if (!result.text.includes('notice-error')) window.location.reload();
-}
-
-async function mslwrRefreshPorts(event) {
-  event.preventDefault();
-  const result = await mslwrPost({ mslwr_mode: 'check_ports' });
-  window.location.reload();
-}
-
-async function mslwrBranchCreate(event) {
-  event.preventDefault();
-  const name = document.getElementById('mslwr_new_branch').value.trim();
+  const name = document.getElementById('lwt_new_branch').value.trim();
+  const site = document.getElementById('lwt_target_site').value;
   if (!name) {
-    document.getElementById('mslwr_msg').innerHTML = '<div class="notice notice-error"><p>Enter a branch name.</p></div>';
+    document.getElementById('lwt_msg').innerHTML = '<div class="notice notice-error"><p>Enter a branch name.</p></div>';
     return;
   }
-  const result = await mslwrPost({ mslwr_mode: 'branch_create', mslwr_new_branch: name });
+  const result = await lwtPost({ lwt_mode: 'branch_create', lwt_new_branch: name, blog_id: site });
   if (!result.text.includes('notice-error')) window.location.reload();
 }
 
-function mslwrFilterWorktrees(checked) {
-  const select = document.getElementById('mslwr_branch_select');
-  const options = select.querySelectorAll('option');
-  options.forEach((opt) => {
-    if (opt.value === 'main') return;
-    if (checked && opt.dataset.hasWorktree !== '1') {
-      opt.hidden = true;
-      if (opt.selected) select.value = 'main';
-    } else {
-      opt.hidden = false;
-    }
-  });
+async function lwtRefreshBranch(blogId) {
+  const select = document.querySelector('[data-blog-id="' + blogId + '"]');
+  const branch = select ? select.value : '';
+  if (!branch || branch === 'main') return;
+  const result = await lwtPost({ lwt_mode: 'branch_refresh', blog_id: blogId, membersplash_branch: branch });
+  if (!result.text.includes('notice-error')) window.location.reload();
+}
+
+async function lwtDeleteBranch(blogId) {
+  if (!confirm('Delete this worktree from disk and route this site back to main?')) return;
+  const select = document.querySelector('[data-blog-id="' + blogId + '"]');
+  const branch = select ? select.value : '';
+  if (!branch || branch === 'main') return;
+  const result = await lwtPost({ lwt_mode: 'branch_clean', blog_id: blogId, membersplash_branch: branch });
+  if (!result.text.includes('notice-error')) window.location.reload();
+}
+
+async function lwtCleanStale(event) {
+  event.preventDefault();
+  const result = await lwtPost({ lwt_mode: 'clean_stale' });
+  if (!result.text.includes('notice-error')) window.location.reload();
+}
+
+async function lwtResetAll(event) {
+  event.preventDefault();
+  if (!confirm('Reset ALL subsites back to the main plugin? Worktree dirs will be preserved on disk.')) return;
+  const result = await lwtPost({ lwt_mode: 'reset_all_sites' });
+  if (!result.text.includes('notice-error')) window.location.reload();
+}
+
+async function lwtRefreshPorts(event) {
+  event.preventDefault();
+  const result = await lwtPost({ lwt_mode: 'check_ports' });
+  window.location.reload();
 }
 JS;
 
             $html .= self::format_inline_javascript($script, true, false);
             $html .= "</div>";
-
             echo $html;
-        }
+    }
 
         public static function update_settings(): void {
             if (!isset($_POST['action']) || $_POST['action'] !== self::AJAX_ACTION) {
@@ -540,6 +517,33 @@ JS;
                     $branch = self::posted_branch();
                     $msg = self::trigger_vue_build($branch);
                     echo '<div class="notice notice-info"><p>' . esc_html($msg) . '</p></div>';
+                    wp_die();
+                }
+
+                
+                if ($mode === 'site_set_branch') {
+                    $blog_id = isset($_POST['blog_id']) ? intval($_POST['blog_id']) : 0;
+                    $branch  = isset($_POST['branch']) ? sanitize_text_field((string) $_POST['branch']) : '';
+                    if ($blog_id < 1 || $branch === '') {
+                        echo '<div class="notice notice-error"><p>Missing blog_id or branch.</p></div>';
+                        wp_die();
+                    }
+                    if ($branch !== 'main' && !self::local_ref_exists($branch)) {
+                        echo '<div class="notice notice-error"><p>Branch not found locally: ' . esc_html($branch) . '</p></div>';
+                        wp_die();
+                    }
+                    if ($branch !== 'main') {
+                        self::ensure_membersplash_worktree($branch);
+                    }
+                    switch_to_blog($blog_id);
+                    if ($branch === 'main') {
+                        self::switch_blog_to_main();
+                    } else {
+                        self::activate_worktree_for_current_blog($branch);
+                    }
+                    restore_current_blog();
+                    self::sync_vue_dev_target($branch);
+                    echo '<div class="notice notice-success"><p>Site ' . intval($blog_id) . ' switched to <code>' . esc_html($branch) . '</code>.</p></div>';
                     wp_die();
                 }
 
